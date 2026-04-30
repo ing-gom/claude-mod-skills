@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  CopyToModsFolder.targets
+
+  Reusable MSBuild target for copying built mod DLL + manifest to a game's mod
+  folder during Debug builds. Import from your csproj or Directory.Build.targets.
+
+  Required: define $(GameModFolder) somewhere (csproj, Directory.Build.props,
+  or via the MOD_FOLDER environment variable).
+
+  Behavior:
+    - Runs after Build target
+    - Only fires for Debug configuration (Release builds untouched)
+    - Copies $(TargetPath) (the built DLL) and <projectname>.json (if exists)
+    - SkipUnchangedFiles avoids unnecessary rewrites
+    - ContinueOnError prevents build failure when game holds the DLL lock —
+      the user just gets a warning
+
+  Usage:
+    <Import Project="path/to/CopyToModsFolder.targets" />
+-->
+<Project>
+
+  <PropertyGroup>
+    <!-- Fall back to MOD_FOLDER env var if GameModFolder not set explicitly -->
+    <GameModFolder Condition="'$(GameModFolder)' == ''">$(MOD_FOLDER)</GameModFolder>
+  </PropertyGroup>
+
+  <Target Name="CopyToModsFolderOnBuild"
+          AfterTargets="Build"
+          Condition="'$(Configuration)' == 'Debug' AND '$(GameModFolder)' != ''">
+
+    <ItemGroup>
+      <FilesToCopy Include="$(TargetPath)" />
+      <FilesToCopy Include="$(MSBuildProjectDirectory)\$(MSBuildProjectName).json"
+                   Condition="Exists('$(MSBuildProjectDirectory)\$(MSBuildProjectName).json')" />
+    </ItemGroup>
+
+    <Copy SourceFiles="@(FilesToCopy)"
+          DestinationFolder="$(GameModFolder)"
+          SkipUnchangedFiles="true"
+          ContinueOnError="true" />
+
+    <Message Importance="high" Text="Copied to $(GameModFolder)" />
+  </Target>
+
+  <Target Name="WarnIfModFolderMissing"
+          AfterTargets="Build"
+          Condition="'$(Configuration)' == 'Debug' AND '$(GameModFolder)' == ''">
+    <Message Importance="high"
+             Text="WARNING: GameModFolder not set — skipping mod folder copy. Define &lt;GameModFolder&gt; in csproj or set MOD_FOLDER env var." />
+  </Target>
+
+</Project>
