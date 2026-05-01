@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "skills": {
+    "ilspy-decompile": {
+      "source": "aaronontheweb/dotnet-skills",
+      "sourceType": "github",
+      "skillPath": "skills/ilspy-decompile/SKILL.md",
+      "computedHash": "247a8d9ff0e3ba06dbad1b426fd9d0da09845a8b95bc8797701134640dd0a4a3"
+    }
+  }
+}
