@@ -2,7 +2,7 @@
 
 게임 모드 개발자를 위한 [Claude Code](https://claude.com/claude-code) 스킬 모음.
 
-C#/Harmony 기반 모드(Godot, Unity 등)를 작성할 때 자주 부딪히는 패턴 — 핫패스 성능 회귀, Harmony 패치 안전성, 빌드/핫리로드 루프 — 을 Claude 가 일관되게 처리하도록 돕는 스킬들이다.
+C#/Harmony 기반 모드(Godot, Unity 등)를 작성할 때 자주 부딪히는 패턴 — 게임 어셈블리 분석, Harmony 패치 안전성, 빌드/핫리로드 루프, 핫패스 성능 회귀 — 을 Claude 가 일관되게 처리하도록 돕는 스킬들이다.
 
 [STS2 카드 어드바이저](https://github.com/ing-gom/sts2-card-advisor) 개발 과정에서 검증된 워크플로우를 도메인 의존성 없이 추출한 것.
 
@@ -12,7 +12,11 @@ C#/Harmony 기반 모드(Godot, Unity 등)를 작성할 때 자주 부딪히는 
 
 ## 포함된 스킬
 
-### `mod-perf-guard`
+자체 제작 스킬 3개와, 워크플로우상 함께 쓰는 외부 companion 스킬 1개로 구성된다. Companion 스킬은 [`skills CLI`](https://skills.sh/) 로 설치되며 `skills-lock.json` 으로 버전이 고정된다.
+
+### 자체 스킬
+
+#### `mod-perf-guard`
 핫패스(폴링 노드, `_Process`, Harmony patch, reflection) 코드를 수정한 직후 회귀 회피 체크리스트를 적용한다.
 
 - Godot `GetChildren()` 등 매 호출 할당 안티패턴 검출
@@ -24,7 +28,7 @@ C#/Harmony 기반 모드(Godot, Unity 등)를 작성할 때 자주 부딪히는 
 
 **호출 시점**: 핫패스 파일 변경 직후, 빌드/배포 전.
 
-### `harmony-patch-review`
+#### `harmony-patch-review`
 Harmony 패치 작성·수정 시 안전성 검토.
 
 - Prefix vs Postfix 선택 기준 (`__result` 수정, `return false` 의미)
@@ -35,7 +39,7 @@ Harmony 패치 작성·수정 시 안전성 검토.
 
 **호출 시점**: `[HarmonyPatch]` 가 새로 추가됐거나 기존 패치 시그니처를 손댈 때.
 
-### `mod-hot-reload`
+#### `mod-hot-reload`
 코드 변경 → DLL 빌드 → 게임 모드 폴더 자동 복사 → 게임 재시작 루프.
 
 - DLL 잠금 충돌 회피 (게임 실행 중 검사)
@@ -44,6 +48,31 @@ Harmony 패치 작성·수정 시 안전성 검토.
 - Godot / Unity 모드 폴더 경로 패턴
 
 **호출 시점**: 코드 변경 후 게임에서 바로 테스트하고 싶을 때.
+
+### Companion 스킬 (외부)
+
+#### `ilspy-decompile`
+[`aaronontheweb/dotnet-skills`](https://skills.sh/aaronontheweb/dotnet-skills) 에서 가져온 외부 스킬. 비공개 게임 어셈블리(`Assembly-CSharp.dll` 등)를 디컴파일해 패치 작성 전에 시그니처와 내부 구현을 확인할 때 쓴다.
+
+- ILSpy CLI (`ilspycmd` / `dnx ilspycmd`) 사용 패턴
+- 단일 메서드 / 단일 타입 디컴파일 (전체 덤프 대신)
+- NuGet 패키지 / 프레임워크 어셈블리 분석에도 동일 적용
+
+**호출 시점**: Harmony 패치 작성 전, 게임 패치 후 시그니처 변화 확인 시. `harmony-patch-review` 와 짝지어 쓴다.
+
+---
+
+## 권장 워크플로우
+
+```
+[ilspy-decompile] → 게임 어셈블리에서 타깃 메서드 시그니처/내부 동작 확인
+        ↓
+[harmony-patch-review] → Prefix/Postfix/Transpiler 안전성 검토
+        ↓
+[mod-hot-reload] → 빌드 → 모드 폴더 복사 → 게임에서 검증
+        ↓
+[mod-perf-guard] → 핫패스 회귀 체크리스트 (배포 전)
+```
 
 ---
 
@@ -62,7 +91,15 @@ Harmony 패치 작성·수정 시 안전성 검토.
 
 ## 설치
 
-스킬은 `~/.claude/skills/<name>/` (전역) 또는 프로젝트의 `.claude/skills/<name>/` (프로젝트 한정) 에 위치하면 Claude Code 가 자동 인식한다.
+스킬은 `~/.claude/skills/<name>/` (전역) 또는 프로젝트의 `.claude/skills/<name>/` (프로젝트 한정) 에 위치하면 Claude Code 가 자동 인식한다. `skills CLI` 로 설치하는 외부 스킬은 `~/.agents/skills/<name>/` 에 들어간다 (역시 자동 인식).
+
+### Companion 스킬 (`ilspy-decompile`) 설치
+
+```bash
+npx skills add aaronontheweb/dotnet-skills@ilspy-decompile -g -y
+```
+
+본 레포를 클론한 상태라면 `skills-lock.json` 에 명시된 버전이 함께 따라온다. 별도 글로벌 설치 없이 이 레포 안에서만 쓰려면 위 명령 대신 레포의 `.claude/skills/ilspy-decompile` 심볼릭 링크가 그대로 동작한다.
 
 ### 1. 전역 설치 (모든 프로젝트에서 사용)
 
@@ -130,21 +167,24 @@ cp -r /path/to/claude-mod-skills/skills/mod-perf-guard .claude/skills/
 
 | 상황 | 호출 스킬 |
 |---|---|
-| 핫패스 파일을 수정하고 작업을 마무리하려 할 때 | `mod-perf-guard` |
+| 게임 DLL의 내부 구현/시그니처를 확인하고 싶을 때 | `ilspy-decompile` |
 | `[HarmonyPatch]` 어트리뷰트가 새로 추가됐을 때 | `harmony-patch-review` |
 | 코드 변경 후 게임 테스트를 요청할 때 | `mod-hot-reload` |
+| 핫패스 파일을 수정하고 작업을 마무리하려 할 때 | `mod-perf-guard` |
 
 ### 명시적 호출
 
 대화 중 자연어로:
-- "perf guard 돌려줘"
+- "이 메서드 디컴파일해서 보여줘"
 - "Harmony 패치 점검해줘"
 - "빌드해서 게임에 넣어줘"
+- "perf guard 돌려줘"
 
 또는 슬래시 명령:
-- `/mod-perf-guard`
+- `/ilspy-decompile`
 - `/harmony-patch-review`
 - `/mod-hot-reload`
+- `/mod-perf-guard`
 
 스킬은 추상 가이드가 아니라 **검증 명령(grep 패턴 등)을 포함**하므로 실제로 회귀를 잡아낸다.
 

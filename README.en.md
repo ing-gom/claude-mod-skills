@@ -2,7 +2,7 @@
 
 A collection of [Claude Code](https://claude.com/claude-code) skills for game mod authors.
 
-These skills help Claude consistently handle the patterns that come up when writing C# / Harmony-based mods (Godot, Unity, etc.) — hot-path performance regressions, Harmony patch safety, and the build / hot-reload loop.
+These skills help Claude consistently handle the patterns that come up when writing C# / Harmony-based mods (Godot, Unity, etc.) — game assembly inspection, Harmony patch safety, the build / hot-reload loop, and hot-path performance regressions.
 
 Extracted from the workflow of the [STS2 Card Advisor](https://github.com/ing-gom/sts2-card-advisor) project, with domain-specific dependencies stripped out.
 
@@ -12,7 +12,11 @@ Extracted from the workflow of the [STS2 Card Advisor](https://github.com/ing-go
 
 ## Included skills
 
-### `mod-perf-guard`
+Three first-party skills, plus one external companion skill that we use alongside them. Companion skills are installed via the [`skills CLI`](https://skills.sh/) and version-pinned in `skills-lock.json`.
+
+### First-party skills
+
+#### `mod-perf-guard`
 Apply a regression-avoidance checklist immediately after editing hot-path code (polling nodes, `_Process`, Harmony patches, reflection).
 
 - Detect per-call allocation antipatterns like Godot `GetChildren()`
@@ -24,7 +28,7 @@ Apply a regression-avoidance checklist immediately after editing hot-path code (
 
 **When to invoke**: right after editing a hot-path file, before build / release.
 
-### `harmony-patch-review`
+#### `harmony-patch-review`
 Safety review for writing or editing Harmony patches.
 
 - Prefix vs Postfix selection criteria (`__result` mutation, `return false` semantics)
@@ -35,7 +39,7 @@ Safety review for writing or editing Harmony patches.
 
 **When to invoke**: when a new `[HarmonyPatch]` is added, or an existing patch's signature is touched.
 
-### `mod-hot-reload`
+#### `mod-hot-reload`
 The code-change → DLL build → mod folder copy → game restart loop.
 
 - Avoid DLL lock conflicts (check whether the game is running first)
@@ -44,6 +48,31 @@ The code-change → DLL build → mod folder copy → game restart loop.
 - Mod folder path patterns for Godot / Unity
 
 **When to invoke**: after editing code and wanting to test in-game immediately.
+
+### Companion skills (external)
+
+#### `ilspy-decompile`
+External skill from [`aaronontheweb/dotnet-skills`](https://skills.sh/aaronontheweb/dotnet-skills). Decompile closed-source game assemblies (`Assembly-CSharp.dll`, etc.) to recover signatures and inspect internal behavior before writing patches.
+
+- ILSpy CLI usage (`ilspycmd` / `dnx ilspycmd`)
+- Single-method / single-type decompilation (instead of full dumps)
+- Equally applicable to NuGet packages and framework assemblies
+
+**When to invoke**: before writing a Harmony patch, or when verifying signature changes after a game update. Pairs naturally with `harmony-patch-review`.
+
+---
+
+## Recommended workflow
+
+```
+[ilspy-decompile] → recover target method signatures / behavior from game DLLs
+        ↓
+[harmony-patch-review] → Prefix / Postfix / Transpiler safety review
+        ↓
+[mod-hot-reload] → build → drop into mod folder → verify in-game
+        ↓
+[mod-perf-guard] → hot-path regression checklist (pre-release)
+```
 
 ---
 
@@ -62,7 +91,15 @@ The code-change → DLL build → mod folder copy → game restart loop.
 
 ## Installation
 
-Claude Code auto-discovers skills placed at `~/.claude/skills/<name>/` (global) or `<project>/.claude/skills/<name>/` (project-scoped).
+Claude Code auto-discovers skills placed at `~/.claude/skills/<name>/` (global) or `<project>/.claude/skills/<name>/` (project-scoped). External skills installed via the `skills CLI` land in `~/.agents/skills/<name>/` and are picked up the same way.
+
+### Companion skill (`ilspy-decompile`) install
+
+```bash
+npx skills add aaronontheweb/dotnet-skills@ilspy-decompile -g -y
+```
+
+If you cloned this repo, `skills-lock.json` pins the exact version. To use the companion only inside this repo (no global install), the `.claude/skills/ilspy-decompile` symlink that ships with the repo works as-is.
 
 ### 1. Global install (available in all projects)
 
@@ -130,21 +167,24 @@ When you start Claude Code in a mod project, the listed skills should appear in 
 
 | Situation | Skill triggered |
 |---|---|
-| Wrapping up edits to a hot-path file | `mod-perf-guard` |
+| You want to inspect a game DLL's internals / signatures | `ilspy-decompile` |
 | A new `[HarmonyPatch]` attribute is added | `harmony-patch-review` |
 | You ask to test code changes in-game | `mod-hot-reload` |
+| Wrapping up edits to a hot-path file | `mod-perf-guard` |
 
 ### Explicit invocation
 
 In conversation, plain language works:
-- "run perf guard"
+- "decompile this method and show me"
 - "review the harmony patch"
 - "build and drop into the game"
+- "run perf guard"
 
 Or slash commands:
-- `/mod-perf-guard`
+- `/ilspy-decompile`
 - `/harmony-patch-review`
 - `/mod-hot-reload`
+- `/mod-perf-guard`
 
 The skills include **verification commands (grep patterns, etc.)**, not just abstract guidance — so they actually catch regressions instead of restating principles.
 
