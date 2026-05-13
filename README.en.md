@@ -12,9 +12,19 @@ Extracted from the workflow of the [STS2 Card Advisor](https://github.com/ing-go
 
 ## Included skills
 
-Three first-party skills, plus one external companion skill that we use alongside them. Companion skills are installed via the [`skills CLI`](https://skills.sh/) and version-pinned in `skills-lock.json`.
+Four first-party skills, plus one external companion skill that we use alongside them. Companion skills are installed via the [`skills CLI`](https://skills.sh/) and version-pinned in `skills-lock.json`.
 
 ### First-party skills
+
+#### `find-mods`
+A 30-minute research workflow that, *before you start coding*, decides whether your mod idea already exists and whether it's a pattern already validated in adjacent games.
+
+- Identify the dominant mod host for the target game (Thunderstore / Nexus / Steam Workshop)
+- Direct-competitor keyword search + saturation rating based on download count and last-update date
+- Cross-pollinate from 2–3 adjacent-genre games — surface categories that are standard elsewhere but missing from the target game
+- Output buckets: 🔴 saturated / 🟡 differentiation required / 🟢 empty slot (demand validated / unverified)
+
+**When to invoke**: when the user asks "what mod should I make?" / "is there already a mod for X?", or just before bootstrapping a new mod repository.
 
 #### `mod-perf-guard`
 Apply a regression-avoidance checklist immediately after editing hot-path code (polling nodes, `_Process`, Harmony patches, reflection).
@@ -65,6 +75,8 @@ External skill from [`aaronontheweb/dotnet-skills`](https://skills.sh/aarononthe
 ## Recommended workflow
 
 ```
+[find-mods] → idea validation (saturated vs empty, cross-pollinate from adjacent games)
+        ↓
 [ilspy-decompile] → recover target method signatures / behavior from game DLLs
         ↓
 [harmony-patch-review] → Prefix / Postfix / Transpiler safety review
@@ -108,6 +120,7 @@ If you cloned this repo, `skills-lock.json` pins the exact version. To use the c
 ```bash
 git clone https://github.com/ing-gom/claude-mod-skills.git
 mkdir -p ~/.claude/skills
+cp -r claude-mod-skills/skills/find-mods ~/.claude/skills/
 cp -r claude-mod-skills/skills/mod-perf-guard ~/.claude/skills/
 cp -r claude-mod-skills/skills/harmony-patch-review ~/.claude/skills/
 cp -r claude-mod-skills/skills/mod-hot-reload ~/.claude/skills/
@@ -119,6 +132,7 @@ If you'd rather pull updates with a single `git pull`, use symlinks instead:
 git clone https://github.com/ing-gom/claude-mod-skills.git
 SRC="$(pwd)/claude-mod-skills/skills"
 mkdir -p ~/.claude/skills
+ln -s "$SRC/find-mods"             ~/.claude/skills/find-mods
 ln -s "$SRC/mod-perf-guard"        ~/.claude/skills/mod-perf-guard
 ln -s "$SRC/harmony-patch-review"  ~/.claude/skills/harmony-patch-review
 ln -s "$SRC/mod-hot-reload"        ~/.claude/skills/mod-hot-reload
@@ -132,6 +146,7 @@ $src = (Resolve-Path .\claude-mod-skills\skills).Path
 $dst = "$env:USERPROFILE\.claude\skills"
 New-Item -ItemType Directory -Force -Path $dst | Out-Null
 
+New-Item -ItemType SymbolicLink -Path "$dst\find-mods"            -Target "$src\find-mods"
 New-Item -ItemType SymbolicLink -Path "$dst\mod-perf-guard"       -Target "$src\mod-perf-guard"
 New-Item -ItemType SymbolicLink -Path "$dst\harmony-patch-review" -Target "$src\harmony-patch-review"
 New-Item -ItemType SymbolicLink -Path "$dst\mod-hot-reload"       -Target "$src\mod-hot-reload"
@@ -167,6 +182,7 @@ When you start Claude Code in a mod project, the listed skills should appear in 
 
 | Situation | Skill triggered |
 |---|---|
+| You want to validate a new mod idea before coding | `find-mods` |
 | You want to inspect a game DLL's internals / signatures | `ilspy-decompile` |
 | A new `[HarmonyPatch]` attribute is added | `harmony-patch-review` |
 | You ask to test code changes in-game | `mod-hot-reload` |
@@ -175,12 +191,14 @@ When you start Claude Code in a mod project, the listed skills should appear in 
 ### Explicit invocation
 
 In conversation, plain language works:
+- "what mod should I make / recommend another mod idea"
 - "decompile this method and show me"
 - "review the harmony patch"
 - "build and drop into the game"
 - "run perf guard"
 
 Or slash commands:
+- `/find-mods`
 - `/ilspy-decompile`
 - `/harmony-patch-review`
 - `/mod-hot-reload`

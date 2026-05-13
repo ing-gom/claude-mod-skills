@@ -12,9 +12,19 @@ C#/Harmony 기반 모드(Godot, Unity 등)를 작성할 때 자주 부딪히는 
 
 ## 포함된 스킬
 
-자체 제작 스킬 3개와, 워크플로우상 함께 쓰는 외부 companion 스킬 1개로 구성된다. Companion 스킬은 [`skills CLI`](https://skills.sh/) 로 설치되며 `skills-lock.json` 으로 버전이 고정된다.
+자체 제작 스킬 4개와, 워크플로우상 함께 쓰는 외부 companion 스킬 1개로 구성된다. Companion 스킬은 [`skills CLI`](https://skills.sh/) 로 설치되며 `skills-lock.json` 으로 버전이 고정된다.
 
 ### 자체 스킬
+
+#### `find-mods`
+새 모드 아이디어를 코딩하기 전에 *이미 존재하는가* 와 *인접 게임에서 검증된 패턴인가* 를 30분 안에 판정하는 리서치 워크플로우.
+
+- 대상 게임의 dominant 모드 호스트 식별 (Thunderstore / Nexus / Steam Workshop)
+- 직접 경쟁작 키워드 검색 + 다운로드/업데이트 기준 포화도 판정
+- 인접 장르 게임 2~3개 cross-pollination — "다른 게임엔 standard 인데 대상 게임엔 없는" 카테고리 식별
+- 🔴 포화 / 🟡 차별화 필요 / 🟢 빈자리 (수요 검증됨/미검증) 4분류 출력
+
+**호출 시점**: 사용자가 "이런 모드 어떨까" / "다른 모드 추천" 을 묻거나 새 모드 리포지토리를 만들기 직전.
 
 #### `mod-perf-guard`
 핫패스(폴링 노드, `_Process`, Harmony patch, reflection) 코드를 수정한 직후 회귀 회피 체크리스트를 적용한다.
@@ -65,6 +75,8 @@ Harmony 패치 작성·수정 시 안전성 검토.
 ## 권장 워크플로우
 
 ```
+[find-mods] → 아이디어 검증 (포화 vs 빈자리, 인접 게임 cross-pollination)
+        ↓
 [ilspy-decompile] → 게임 어셈블리에서 타깃 메서드 시그니처/내부 동작 확인
         ↓
 [harmony-patch-review] → Prefix/Postfix/Transpiler 안전성 검토
@@ -108,6 +120,7 @@ npx skills add aaronontheweb/dotnet-skills@ilspy-decompile -g -y
 ```bash
 git clone https://github.com/ing-gom/claude-mod-skills.git
 mkdir -p ~/.claude/skills
+cp -r claude-mod-skills/skills/find-mods ~/.claude/skills/
 cp -r claude-mod-skills/skills/mod-perf-guard ~/.claude/skills/
 cp -r claude-mod-skills/skills/harmony-patch-review ~/.claude/skills/
 cp -r claude-mod-skills/skills/mod-hot-reload ~/.claude/skills/
@@ -119,6 +132,7 @@ cp -r claude-mod-skills/skills/mod-hot-reload ~/.claude/skills/
 git clone https://github.com/ing-gom/claude-mod-skills.git
 SRC="$(pwd)/claude-mod-skills/skills"
 mkdir -p ~/.claude/skills
+ln -s "$SRC/find-mods"             ~/.claude/skills/find-mods
 ln -s "$SRC/mod-perf-guard"        ~/.claude/skills/mod-perf-guard
 ln -s "$SRC/harmony-patch-review"  ~/.claude/skills/harmony-patch-review
 ln -s "$SRC/mod-hot-reload"        ~/.claude/skills/mod-hot-reload
@@ -132,6 +146,7 @@ $src = (Resolve-Path .\claude-mod-skills\skills).Path
 $dst = "$env:USERPROFILE\.claude\skills"
 New-Item -ItemType Directory -Force -Path $dst | Out-Null
 
+New-Item -ItemType SymbolicLink -Path "$dst\find-mods"            -Target "$src\find-mods"
 New-Item -ItemType SymbolicLink -Path "$dst\mod-perf-guard"       -Target "$src\mod-perf-guard"
 New-Item -ItemType SymbolicLink -Path "$dst\harmony-patch-review" -Target "$src\harmony-patch-review"
 New-Item -ItemType SymbolicLink -Path "$dst\mod-hot-reload"       -Target "$src\mod-hot-reload"
@@ -167,6 +182,7 @@ cp -r /path/to/claude-mod-skills/skills/mod-perf-guard .claude/skills/
 
 | 상황 | 호출 스킬 |
 |---|---|
+| 새 모드 아이디어를 코딩 전에 검증할 때 | `find-mods` |
 | 게임 DLL의 내부 구현/시그니처를 확인하고 싶을 때 | `ilspy-decompile` |
 | `[HarmonyPatch]` 어트리뷰트가 새로 추가됐을 때 | `harmony-patch-review` |
 | 코드 변경 후 게임 테스트를 요청할 때 | `mod-hot-reload` |
@@ -175,12 +191,14 @@ cp -r /path/to/claude-mod-skills/skills/mod-perf-guard .claude/skills/
 ### 명시적 호출
 
 대화 중 자연어로:
+- "이런 모드 어떨까 / 다른 모드 추천해줘"
 - "이 메서드 디컴파일해서 보여줘"
 - "Harmony 패치 점검해줘"
 - "빌드해서 게임에 넣어줘"
 - "perf guard 돌려줘"
 
 또는 슬래시 명령:
+- `/find-mods`
 - `/ilspy-decompile`
 - `/harmony-patch-review`
 - `/mod-hot-reload`
