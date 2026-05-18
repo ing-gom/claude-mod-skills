@@ -1,8 +1,10 @@
 # claude-mod-skills
 
-게임 모드 개발자를 위한 [Claude Code](https://claude.com/claude-code) 스킬 모음.
+게임 모드 개발자용 **AI 코딩 어시스턴트 가이드 모음**.
 
-C#/Harmony 기반 모드(Godot, Unity 등)를 작성할 때 자주 부딪히는 패턴 — 게임 어셈블리 분석, Harmony 패치 안전성, 빌드/핫리로드 루프, 핫패스 성능 회귀 — 을 Claude 가 일관되게 처리하도록 돕는 스킬들이다.
+각 가이드는 단일 마크다운 파일 (`SKILL.md`) — frontmatter (`name` / `description`) + 본문으로 구성되며 특정 도구에 종속되지 않는다. [Claude Code](https://claude.com/claude-code) 의 Skills 포맷에 맞춰 작성됐지만, **동일 파일을 Cursor / Aider / Continue / Cline / 일반 LLM chat 에서도 그대로 활용** 할 수 있다 ([사용 방법](#ai-도구별-사용-안내) 참고).
+
+C#/Harmony 기반 모드(Godot, Unity 등)를 작성할 때 자주 부딪히는 패턴 — 게임 어셈블리 분석, Harmony 패치 안전성, 빌드/핫리로드 루프, 핫패스 성능 회귀 — 을 AI 어시스턴트가 일관되게 처리하도록 돕는다.
 
 [STS2 카드 어드바이저](https://github.com/ing-gom/sts2-card-advisor) 개발 과정에서 검증된 워크플로우를 도메인 의존성 없이 추출한 것.
 
@@ -158,93 +160,133 @@ Harmony 패치 작성·수정 시 안전성 검토.
 
 ---
 
-## 설치
+## 파일 구조
 
-스킬은 `~/.claude/skills/<name>/` (전역) 또는 프로젝트의 `.claude/skills/<name>/` (프로젝트 한정) 에 위치하면 Claude Code 가 자동 인식한다. `skills CLI` 로 설치하는 외부 스킬은 `~/.agents/skills/<name>/` 에 들어간다 (역시 자동 인식).
+각 가이드는 하나의 마크다운 파일이다:
 
-### Companion 스킬 (`ilspy-decompile`) 설치
+```
+skills/<name>/SKILL.md
+  ├─ frontmatter      name + description (한 줄)
+  └─ 본문             체크리스트 · 검증 명령 · 안티패턴
+```
+
+`description` 은 AI 어시스턴트가 "지금 이 가이드를 적용해야 하는가" 를 판단하는 신호 — 어떤 도구에서든 메타데이터 또는 본문 첫 부분으로 인식된다. 본문은 도구 종속적인 문법을 쓰지 않으므로 그대로 다른 도구에 옮겨도 동작한다.
+
+---
+
+## AI 도구별 사용 안내
+
+| 도구 | 자동 인식 경로 | 호출 방식 |
+|---|---|---|
+| **Claude Code** | `~/.claude/skills/<name>/SKILL.md` (전역) 또는 `<project>/.claude/skills/<name>/SKILL.md` | 자연어 / `/<name>` |
+| **Cursor** | `<project>/.cursor/rules/<name>.mdc` | 자동 적용 / `@<name>` |
+| **Continue** | `<project>/.continue/prompts/<name>.prompt` | `/` 슬래시 메뉴 |
+| **Cline / Roo Code** | `<project>/.clinerules` (여러 가이드 합쳐 1개 파일) | 자동 적용 |
+| **Aider** | `--read <path>` CLI 인자 또는 `<project>/CONVENTIONS.md` 에 본문 import | 명시적 read |
+| **GitHub Copilot Chat** | `<project>/.github/copilot-instructions.md` 에 본문 import | 자동 적용 |
+| **Codex CLI / 일반 LLM chat** | (자동 인식 없음) | 필요 시 본문 paste |
+
+### Claude Code
+
+```bash
+git clone https://github.com/ing-gom/claude-mod-skills.git
+mkdir -p ~/.claude/skills
+# macOS / Linux
+for s in mod-bootstrap mod-assembly-map mod-concept-grill find-mods mod-perf-guard harmony-patch-review mod-hot-reload; do
+  ln -s "$(pwd)/claude-mod-skills/skills/$s" "$HOME/.claude/skills/$s"
+done
+```
+
+```powershell
+# Windows (PowerShell, 관리자 권한 — 심볼릭 링크용. 부담스러우면 Copy-Item -Recurse)
+git clone https://github.com/ing-gom/claude-mod-skills.git
+$src = (Resolve-Path .\claude-mod-skills\skills).Path
+$dst = "$env:USERPROFILE\.claude\skills"
+New-Item -ItemType Directory -Force -Path $dst | Out-Null
+foreach ($s in @("mod-bootstrap","mod-assembly-map","mod-concept-grill","find-mods","mod-perf-guard","harmony-patch-review","mod-hot-reload")) {
+  New-Item -ItemType SymbolicLink -Path "$dst\$s" -Target "$src\$s"
+}
+```
+
+프로젝트 한정 설치는 `~/.claude/skills/` 대신 `<project>/.claude/skills/` 로 동일.
+
+Companion 스킬 (`ilspy-decompile`) — Claude Code 의 `skills CLI` 사용:
 
 ```bash
 npx skills add aaronontheweb/dotnet-skills@ilspy-decompile -g -y
 ```
 
-본 레포를 클론한 상태라면 `skills-lock.json` 에 명시된 버전이 함께 따라온다. 별도 글로벌 설치 없이 이 레포 안에서만 쓰려면 위 명령 대신 레포의 `.claude/skills/ilspy-decompile` 심볼릭 링크가 그대로 동작한다.
+확인: 새 conversation 에서 `/mod-bootstrap` 또는 자연어 호출.
 
-### 1. 전역 설치 (모든 프로젝트에서 사용)
+### Cursor
 
-#### macOS / Linux
-
-```bash
-git clone https://github.com/ing-gom/claude-mod-skills.git
-mkdir -p ~/.claude/skills
-cp -r claude-mod-skills/skills/mod-bootstrap ~/.claude/skills/
-cp -r claude-mod-skills/skills/mod-assembly-map ~/.claude/skills/
-cp -r claude-mod-skills/skills/mod-concept-grill ~/.claude/skills/
-cp -r claude-mod-skills/skills/find-mods ~/.claude/skills/
-cp -r claude-mod-skills/skills/mod-perf-guard ~/.claude/skills/
-cp -r claude-mod-skills/skills/harmony-patch-review ~/.claude/skills/
-cp -r claude-mod-skills/skills/mod-hot-reload ~/.claude/skills/
-```
-
-업데이트 시 `git pull` 만 반영하고 싶다면 심볼릭 링크:
-
-```bash
-git clone https://github.com/ing-gom/claude-mod-skills.git
-SRC="$(pwd)/claude-mod-skills/skills"
-mkdir -p ~/.claude/skills
-ln -s "$SRC/mod-bootstrap"         ~/.claude/skills/mod-bootstrap
-ln -s "$SRC/mod-assembly-map"      ~/.claude/skills/mod-assembly-map
-ln -s "$SRC/mod-concept-grill"     ~/.claude/skills/mod-concept-grill
-ln -s "$SRC/find-mods"             ~/.claude/skills/find-mods
-ln -s "$SRC/mod-perf-guard"        ~/.claude/skills/mod-perf-guard
-ln -s "$SRC/harmony-patch-review"  ~/.claude/skills/harmony-patch-review
-ln -s "$SRC/mod-hot-reload"        ~/.claude/skills/mod-hot-reload
-```
-
-#### Windows (PowerShell, 관리자 권한 필요 — 심볼릭 링크 생성용)
-
-```powershell
-git clone https://github.com/ing-gom/claude-mod-skills.git
-$src = (Resolve-Path .\claude-mod-skills\skills).Path
-$dst = "$env:USERPROFILE\.claude\skills"
-New-Item -ItemType Directory -Force -Path $dst | Out-Null
-
-New-Item -ItemType SymbolicLink -Path "$dst\mod-bootstrap"        -Target "$src\mod-bootstrap"
-New-Item -ItemType SymbolicLink -Path "$dst\mod-assembly-map"     -Target "$src\mod-assembly-map"
-New-Item -ItemType SymbolicLink -Path "$dst\mod-concept-grill"    -Target "$src\mod-concept-grill"
-New-Item -ItemType SymbolicLink -Path "$dst\find-mods"            -Target "$src\find-mods"
-New-Item -ItemType SymbolicLink -Path "$dst\mod-perf-guard"       -Target "$src\mod-perf-guard"
-New-Item -ItemType SymbolicLink -Path "$dst\harmony-patch-review" -Target "$src\harmony-patch-review"
-New-Item -ItemType SymbolicLink -Path "$dst\mod-hot-reload"       -Target "$src\mod-hot-reload"
-```
-
-관리자 권한이 부담스러우면 `Copy-Item -Recurse` 로 단순 복사해도 동작한다.
-
-### 2. 프로젝트 한정 설치
-
-특정 모드 프로젝트에서만 활성화하고 싶을 때:
+`.mdc` 파일이 `name` + `description` frontmatter 를 인식해 자동 적용 후보로 노출.
 
 ```bash
 cd <your-mod-project>
-mkdir -p .claude/skills
-cp -r /path/to/claude-mod-skills/skills/mod-perf-guard .claude/skills/
+mkdir -p .cursor/rules
+for s in mod-bootstrap mod-assembly-map mod-concept-grill find-mods mod-perf-guard harmony-patch-review mod-hot-reload; do
+  cp /path/to/claude-mod-skills/skills/$s/SKILL.md ".cursor/rules/$s.mdc"
+done
 ```
 
-`.claude/skills/` 는 git 추적 여부를 팀 정책에 맞춰 결정 (팀 전체에 동일 스킬 강제하려면 commit, 개인 환경이면 `.gitignore`).
+확인: 채팅에서 `@` 입력 → 규칙 목록에 가이드 이름 노출.
 
-### 설치 확인
+### Continue
 
-모드 프로젝트에서 Claude Code 를 실행하면 시작 시 사용 가능한 스킬 목록에 위 스킬 이름이 노출된다. 명시적으로 호출해 동작 확인:
-
+```bash
+mkdir -p ~/.continue/prompts
+for s in mod-bootstrap mod-assembly-map mod-concept-grill find-mods mod-perf-guard harmony-patch-review mod-hot-reload; do
+  cp /path/to/claude-mod-skills/skills/$s/SKILL.md "$HOME/.continue/prompts/$s.prompt"
+done
 ```
-/mod-perf-guard
+
+Continue 는 frontmatter 를 메타로 인식하지 않으므로 본문 첫 줄을 가이드 설명으로 사용. 슬래시 메뉴에서 `<name>` 으로 호출.
+
+### Cline / Roo Code
+
+여러 가이드를 합쳐 단일 `.clinerules` 로:
+
+```bash
+cd <your-mod-project>
+for s in mod-bootstrap mod-assembly-map mod-concept-grill find-mods mod-perf-guard harmony-patch-review mod-hot-reload; do
+  echo -e "\n\n---\n# Guide: $s\n" >> .clinerules
+  cat /path/to/claude-mod-skills/skills/$s/SKILL.md >> .clinerules
+done
 ```
+
+세션 시작 시 자동으로 컨텍스트에 적재된다.
+
+### Aider
+
+```bash
+# 필요한 시점에 read
+aider --read /path/to/claude-mod-skills/skills/mod-bootstrap/SKILL.md
+```
+
+또는 프로젝트 `CONVENTIONS.md` 에 본문 import 하면 매 세션 자동 로드.
+
+### GitHub Copilot Chat (VS Code)
+
+`<project>/.github/copilot-instructions.md` 단일 파일을 인식. Cline 과 유사하게 합쳐서 적용:
+
+```bash
+mkdir -p .github
+for s in mod-bootstrap mod-assembly-map mod-concept-grill find-mods mod-perf-guard harmony-patch-review mod-hot-reload; do
+  echo -e "\n\n---\n# Guide: $s\n" >> .github/copilot-instructions.md
+  cat /path/to/claude-mod-skills/skills/$s/SKILL.md >> .github/copilot-instructions.md
+done
+```
+
+### 일반 LLM chat (ChatGPT / Gemini / Claude 웹 등)
+
+자동 인식 없음. 작업 시작 시 해당 `SKILL.md` 본문을 직접 paste 하거나, 가이드의 핵심 체크리스트만 발췌해 첨부.
 
 ---
 
 ## 사용법
 
-### Claude 가 자동 호출하는 경우
+### AI 어시스턴트가 자동 적용하는 경우
 
 | 상황 | 호출 스킬 |
 |---|---|
@@ -269,28 +311,25 @@ cp -r /path/to/claude-mod-skills/skills/mod-perf-guard .claude/skills/
 - "빌드해서 게임에 넣어줘"
 - "perf guard 돌려줘"
 
-또는 슬래시 명령:
-- `/mod-bootstrap`
-- `/mod-assembly-map`
-- `/mod-concept-grill`
-- `/find-mods`
-- `/ilspy-decompile`
-- `/harmony-patch-review`
-- `/mod-hot-reload`
-- `/mod-perf-guard`
+명시적 호출 (도구별 문법):
+- **Claude Code**: `/mod-bootstrap`, `/mod-assembly-map`, `/mod-concept-grill`, `/find-mods`, `/ilspy-decompile`, `/harmony-patch-review`, `/mod-hot-reload`, `/mod-perf-guard`
+- **Cursor**: `@mod-bootstrap`, `@mod-assembly-map`, ... (Cursor 의 `@rule` 문법)
+- **Continue**: `/mod-bootstrap` (Continue 슬래시 메뉴)
+- **Aider / 일반 chat**: 가이드 본문 paste 또는 `--read` (자동 호출 메커니즘이 없는 도구에서는 사용자가 시점을 결정)
 
-스킬은 추상 가이드가 아니라 **검증 명령(grep 패턴 등)을 포함**하므로 실제로 회귀를 잡아낸다.
+가이드는 추상 원칙이 아니라 **검증 명령(grep 패턴 등)을 포함** 하므로 실제로 회귀를 잡아낸다.
 
 ---
 
-## 스킬 작성 원칙
+## 가이드 작성 원칙
 
-이 레포의 모든 스킬은 다음 원칙을 따른다 (PR 시 참고):
+이 레포의 모든 가이드는 다음 원칙을 따른다 (PR 시 참고):
 
 1. **Actionable 체크리스트** — 추상 원칙이 아니라 검증 명령(`grep -rn "..."`) 까지 포함
 2. **재발 방지 사례** — 실제 발생한 회귀를 익명화해 사례로 남김 (이론보다 강함)
-3. **호출 시점 명시** — 언제 이 스킬을 *불러야* 하는지 frontmatter `description` 에 명확히
+3. **적용 시점 명시** — 언제 이 가이드를 *적용해야* 하는지 frontmatter `description` 에 명확히 (어느 도구에서든 매칭 신호로 사용됨)
 4. **도메인 의존성 제거** — 특정 게임/모드 이름이 본문에 등장하지 않음
+5. **AI 도구 의존성 제거** — 본문은 특정 도구 (Claude Code, Cursor 등) 의 슬래시 명령·디렉토리 구조·확장 문법에 종속되지 않는 일반 마크다운. 도구별 호출 차이는 README 의 [AI 도구별 사용 안내](#ai-도구별-사용-안내) 표에서만 명시
 
 ---
 
