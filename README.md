@@ -14,7 +14,7 @@ C#/Harmony 기반 모드(Godot, Unity 등)를 작성할 때 자주 부딪히는 
 
 ## 포함된 스킬
 
-자체 제작 스킬 7개와, 워크플로우상 함께 쓰는 외부 companion 스킬 1개로 구성된다. Companion 스킬은 [`skills CLI`](https://skills.sh/) 로 설치되며 `skills-lock.json` 으로 버전이 고정된다.
+자체 제작 스킬 8개와, 워크플로우상 함께 쓰는 외부 companion 스킬 1개로 구성된다. Companion 스킬은 [`skills CLI`](https://skills.sh/) 로 설치되며 `skills-lock.json` 으로 버전이 고정된다.
 
 > **입문자 진입점**: 빈 폴더에서 시작한다면 `mod-bootstrap` 부터. 게임 식별 → 디컴파일 → assembly map → 컨셉 정리 → csproj 까지 한 흐름으로 진행한다.
 
@@ -97,6 +97,17 @@ Harmony 패치 작성·수정 시 안전성 검토.
 
 **호출 시점**: 코드 변경 후 게임에서 바로 테스트하고 싶을 때.
 
+### 자체 스킬 — 장기 작업 자동화
+
+#### `mod-goal`
+Claude Code v2.1.139+ 의 [`/goal`](https://code.claude.com/docs/en/goal) (또는 Cursor agent, Continue background task 등 동등 메커니즘) 의 **게임 모드 개발 도메인 어댑터**.
+
+- 5개 종료 조건 카테고리 (Build / Load / Patch / Behavior / Regression) 와 카테고리별 verifier-friendly 명령 템플릿
+- 5개 phase별 ready-to-paste goal 템플릿 (MVP 빌드 / 단일 Harmony patch / 게임 패치 대응 / 버그 수정 / data-driven 추가)
+- 도구별 호출 방식 표 + 자동 평가 메커니즘이 *없는* 도구를 위한 self-check 패턴
+
+**호출 시점**: 사용자가 "이거 끝까지 자동으로", "MVP 끝낼 때까지" 라고 말하거나 `/goal` 슬래시 명령을 호출하기 직전. `mod-bootstrap` Phase 6 종료 직후 코드 작성 사이클 진입 시 자연 후속.
+
 ### Companion 스킬 (외부)
 
 #### `ilspy-decompile`
@@ -128,6 +139,8 @@ Harmony 패치 작성·수정 시 안전성 검토.
 ### 코드 작성 중
 
 ```
+(선택: [mod-goal] 로 finish line 정의 → /goal 또는 동등 메커니즘으로 자동 다중턴 시작)
+        ↓
 [harmony-patch-review] → Prefix/Postfix/Transpiler 안전성 검토
         ↓
 [mod-hot-reload] → 빌드 → 모드 폴더 복사 → 게임에서 검증
@@ -192,7 +205,7 @@ skills/<name>/SKILL.md
 git clone https://github.com/ing-gom/claude-mod-skills.git
 mkdir -p ~/.claude/skills
 # macOS / Linux
-for s in mod-bootstrap mod-assembly-map mod-concept-grill find-mods mod-perf-guard harmony-patch-review mod-hot-reload; do
+for s in mod-bootstrap mod-assembly-map mod-concept-grill mod-goal find-mods mod-perf-guard harmony-patch-review mod-hot-reload; do
   ln -s "$(pwd)/claude-mod-skills/skills/$s" "$HOME/.claude/skills/$s"
 done
 ```
@@ -203,7 +216,7 @@ git clone https://github.com/ing-gom/claude-mod-skills.git
 $src = (Resolve-Path .\claude-mod-skills\skills).Path
 $dst = "$env:USERPROFILE\.claude\skills"
 New-Item -ItemType Directory -Force -Path $dst | Out-Null
-foreach ($s in @("mod-bootstrap","mod-assembly-map","mod-concept-grill","find-mods","mod-perf-guard","harmony-patch-review","mod-hot-reload")) {
+foreach ($s in @("mod-bootstrap","mod-assembly-map","mod-concept-grill","mod-goal","find-mods","mod-perf-guard","harmony-patch-review","mod-hot-reload")) {
   New-Item -ItemType SymbolicLink -Path "$dst\$s" -Target "$src\$s"
 }
 ```
@@ -225,7 +238,7 @@ npx skills add aaronontheweb/dotnet-skills@ilspy-decompile -g -y
 ```bash
 cd <your-mod-project>
 mkdir -p .cursor/rules
-for s in mod-bootstrap mod-assembly-map mod-concept-grill find-mods mod-perf-guard harmony-patch-review mod-hot-reload; do
+for s in mod-bootstrap mod-assembly-map mod-concept-grill mod-goal find-mods mod-perf-guard harmony-patch-review mod-hot-reload; do
   cp /path/to/claude-mod-skills/skills/$s/SKILL.md ".cursor/rules/$s.mdc"
 done
 ```
@@ -236,7 +249,7 @@ done
 
 ```bash
 mkdir -p ~/.continue/prompts
-for s in mod-bootstrap mod-assembly-map mod-concept-grill find-mods mod-perf-guard harmony-patch-review mod-hot-reload; do
+for s in mod-bootstrap mod-assembly-map mod-concept-grill mod-goal find-mods mod-perf-guard harmony-patch-review mod-hot-reload; do
   cp /path/to/claude-mod-skills/skills/$s/SKILL.md "$HOME/.continue/prompts/$s.prompt"
 done
 ```
@@ -249,7 +262,7 @@ Continue 는 frontmatter 를 메타로 인식하지 않으므로 본문 첫 줄�
 
 ```bash
 cd <your-mod-project>
-for s in mod-bootstrap mod-assembly-map mod-concept-grill find-mods mod-perf-guard harmony-patch-review mod-hot-reload; do
+for s in mod-bootstrap mod-assembly-map mod-concept-grill mod-goal find-mods mod-perf-guard harmony-patch-review mod-hot-reload; do
   echo -e "\n\n---\n# Guide: $s\n" >> .clinerules
   cat /path/to/claude-mod-skills/skills/$s/SKILL.md >> .clinerules
 done
@@ -272,7 +285,7 @@ aider --read /path/to/claude-mod-skills/skills/mod-bootstrap/SKILL.md
 
 ```bash
 mkdir -p .github
-for s in mod-bootstrap mod-assembly-map mod-concept-grill find-mods mod-perf-guard harmony-patch-review mod-hot-reload; do
+for s in mod-bootstrap mod-assembly-map mod-concept-grill mod-goal find-mods mod-perf-guard harmony-patch-review mod-hot-reload; do
   echo -e "\n\n---\n# Guide: $s\n" >> .github/copilot-instructions.md
   cat /path/to/claude-mod-skills/skills/$s/SKILL.md >> .github/copilot-instructions.md
 done
@@ -298,6 +311,7 @@ done
 | `[HarmonyPatch]` 어트리뷰트가 새로 추가됐을 때 | `harmony-patch-review` |
 | 코드 변경 후 게임 테스트를 요청할 때 | `mod-hot-reload` |
 | 핫패스 파일을 수정하고 작업을 마무리하려 할 때 | `mod-perf-guard` |
+| "끝까지 자동으로", "MVP 끝낼 때까지" 류 장기 작업을 시작할 때 | `mod-goal` |
 
 ### 명시적 호출
 
@@ -310,9 +324,10 @@ done
 - "Harmony 패치 점검해줘"
 - "빌드해서 게임에 넣어줘"
 - "perf guard 돌려줘"
+- "이거 끝까지 자동으로 해줘 / MVP 끝낼 때까지" → `mod-goal` 로 finish line 부터
 
 명시적 호출 (도구별 문법):
-- **Claude Code**: `/mod-bootstrap`, `/mod-assembly-map`, `/mod-concept-grill`, `/find-mods`, `/ilspy-decompile`, `/harmony-patch-review`, `/mod-hot-reload`, `/mod-perf-guard`
+- **Claude Code**: `/mod-bootstrap`, `/mod-assembly-map`, `/mod-concept-grill`, `/find-mods`, `/ilspy-decompile`, `/harmony-patch-review`, `/mod-hot-reload`, `/mod-perf-guard`, `/mod-goal` (그리고 `/mod-goal` 이 정제한 조건을 `/goal` 슬래시에 paste)
 - **Cursor**: `@mod-bootstrap`, `@mod-assembly-map`, ... (Cursor 의 `@rule` 문법)
 - **Continue**: `/mod-bootstrap` (Continue 슬래시 메뉴)
 - **Aider / 일반 chat**: 가이드 본문 paste 또는 `--read` (자동 호출 메커니즘이 없는 도구에서는 사용자가 시점을 결정)

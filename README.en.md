@@ -14,7 +14,7 @@ Extracted from the workflow of the [STS2 Card Advisor](https://github.com/ing-go
 
 ## Included guides
 
-Seven first-party guides, plus one external companion guide that we use alongside them. Companion guides are installed via the [`skills CLI`](https://skills.sh/) and version-pinned in `skills-lock.json`.
+Eight first-party guides, plus one external companion guide that we use alongside them. Companion guides are installed via the [`skills CLI`](https://skills.sh/) and version-pinned in `skills-lock.json`.
 
 > **Beginner entry point**: Starting from an empty folder? Begin with `mod-bootstrap` — game ID → decompile → assembly map → concept polish → csproj in one flow.
 
@@ -99,6 +99,17 @@ Code change → DLL build → auto-copy into the game's mod folder → game rest
 
 **When to invoke**: right after a code change, when you want to test in the game immediately.
 
+### First-party — long-running task automation
+
+#### `mod-goal`
+A **mod-development domain adapter** for Claude Code v2.1.139+'s [`/goal`](https://code.claude.com/docs/en/goal) (or equivalent mechanisms in Cursor agent, Continue background tasks, etc.).
+
+- Five termination-condition categories (Build / Load / Patch / Behavior / Regression) with verifier-friendly command templates per category
+- Five phase-specific ready-to-paste goal templates (MVP build / single Harmony patch / post-game-patch sync / bug fix / data-driven addition)
+- Per-tool invocation table + a self-check pattern for tools *without* an auto-evaluation mechanism
+
+**When to invoke**: the user says "do this all the way to completion automatically", "until MVP is done", or you're about to call the `/goal` slash command. Natural follow-up right after `mod-bootstrap` Phase 6 hands off into the coding cycle.
+
 ### Companion guides (external)
 
 #### `ilspy-decompile`
@@ -130,6 +141,8 @@ External guide pulled from [`aaronontheweb/dotnet-skills`](https://skills.sh/aar
 ### While writing code
 
 ```
+(Optional: [mod-goal] to define the finish line → /goal or equivalent for automated multi-turn)
+        ↓
 [harmony-patch-review] → Prefix/Postfix/Transpiler safety review
         ↓
 [mod-hot-reload] → build → copy to mod folder → verify in game
@@ -194,7 +207,7 @@ The `description` is the signal an AI assistant uses to decide "should I apply t
 git clone https://github.com/ing-gom/claude-mod-skills.git
 mkdir -p ~/.claude/skills
 # macOS / Linux
-for s in mod-bootstrap mod-assembly-map mod-concept-grill find-mods mod-perf-guard harmony-patch-review mod-hot-reload; do
+for s in mod-bootstrap mod-assembly-map mod-concept-grill mod-goal find-mods mod-perf-guard harmony-patch-review mod-hot-reload; do
   ln -s "$(pwd)/claude-mod-skills/skills/$s" "$HOME/.claude/skills/$s"
 done
 ```
@@ -205,7 +218,7 @@ git clone https://github.com/ing-gom/claude-mod-skills.git
 $src = (Resolve-Path .\claude-mod-skills\skills).Path
 $dst = "$env:USERPROFILE\.claude\skills"
 New-Item -ItemType Directory -Force -Path $dst | Out-Null
-foreach ($s in @("mod-bootstrap","mod-assembly-map","mod-concept-grill","find-mods","mod-perf-guard","harmony-patch-review","mod-hot-reload")) {
+foreach ($s in @("mod-bootstrap","mod-assembly-map","mod-concept-grill","mod-goal","find-mods","mod-perf-guard","harmony-patch-review","mod-hot-reload")) {
   New-Item -ItemType SymbolicLink -Path "$dst\$s" -Target "$src\$s"
 }
 ```
@@ -227,7 +240,7 @@ Verify: start a new conversation and try `/mod-bootstrap` or a natural-language 
 ```bash
 cd <your-mod-project>
 mkdir -p .cursor/rules
-for s in mod-bootstrap mod-assembly-map mod-concept-grill find-mods mod-perf-guard harmony-patch-review mod-hot-reload; do
+for s in mod-bootstrap mod-assembly-map mod-concept-grill mod-goal find-mods mod-perf-guard harmony-patch-review mod-hot-reload; do
   cp /path/to/claude-mod-skills/skills/$s/SKILL.md ".cursor/rules/$s.mdc"
 done
 ```
@@ -238,7 +251,7 @@ Verify: type `@` in chat and look for the guide names.
 
 ```bash
 mkdir -p ~/.continue/prompts
-for s in mod-bootstrap mod-assembly-map mod-concept-grill find-mods mod-perf-guard harmony-patch-review mod-hot-reload; do
+for s in mod-bootstrap mod-assembly-map mod-concept-grill mod-goal find-mods mod-perf-guard harmony-patch-review mod-hot-reload; do
   cp /path/to/claude-mod-skills/skills/$s/SKILL.md "$HOME/.continue/prompts/$s.prompt"
 done
 ```
@@ -251,7 +264,7 @@ Concatenate all guides into a single `.clinerules`:
 
 ```bash
 cd <your-mod-project>
-for s in mod-bootstrap mod-assembly-map mod-concept-grill find-mods mod-perf-guard harmony-patch-review mod-hot-reload; do
+for s in mod-bootstrap mod-assembly-map mod-concept-grill mod-goal find-mods mod-perf-guard harmony-patch-review mod-hot-reload; do
   echo -e "\n\n---\n# Guide: $s\n" >> .clinerules
   cat /path/to/claude-mod-skills/skills/$s/SKILL.md >> .clinerules
 done
@@ -274,7 +287,7 @@ Copilot recognizes `<project>/.github/copilot-instructions.md`. Concatenate bodi
 
 ```bash
 mkdir -p .github
-for s in mod-bootstrap mod-assembly-map mod-concept-grill find-mods mod-perf-guard harmony-patch-review mod-hot-reload; do
+for s in mod-bootstrap mod-assembly-map mod-concept-grill mod-goal find-mods mod-perf-guard harmony-patch-review mod-hot-reload; do
   echo -e "\n\n---\n# Guide: $s\n" >> .github/copilot-instructions.md
   cat /path/to/claude-mod-skills/skills/$s/SKILL.md >> .github/copilot-instructions.md
 done
@@ -300,6 +313,7 @@ No auto-discovery. Paste the relevant `SKILL.md` body at the start of a session,
 | A new `[HarmonyPatch]` attribute is added | `harmony-patch-review` |
 | Testing code changes in-game | `mod-hot-reload` |
 | Wrapping up edits to a hot-path file | `mod-perf-guard` |
+| Starting a long-running task ("until MVP is done", "all the way through") | `mod-goal` |
 
 ### Explicit invocation
 
@@ -312,9 +326,10 @@ In conversation, plain language works:
 - "review the harmony patch"
 - "build and drop into the game"
 - "run perf guard"
+- "do this all the way to completion / until MVP is done" → `mod-goal` to write the finish line first
 
 Explicit invocation (tool-specific syntax):
-- **Claude Code**: `/mod-bootstrap`, `/mod-assembly-map`, `/mod-concept-grill`, `/find-mods`, `/ilspy-decompile`, `/harmony-patch-review`, `/mod-hot-reload`, `/mod-perf-guard`
+- **Claude Code**: `/mod-bootstrap`, `/mod-assembly-map`, `/mod-concept-grill`, `/find-mods`, `/ilspy-decompile`, `/harmony-patch-review`, `/mod-hot-reload`, `/mod-perf-guard`, `/mod-goal` (then paste the condition `/mod-goal` produced into the native `/goal` command)
 - **Cursor**: `@mod-bootstrap`, `@mod-assembly-map`, ... (Cursor's `@rule` syntax)
 - **Continue**: `/mod-bootstrap` (Continue slash menu)
 - **Aider / generic chat**: paste the guide body or `--read` (in tools without auto-invocation, the user decides the moment)
