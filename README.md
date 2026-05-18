@@ -12,9 +12,45 @@ C#/Harmony 기반 모드(Godot, Unity 등)를 작성할 때 자주 부딪히는 
 
 ## 포함된 스킬
 
-자체 제작 스킬 4개와, 워크플로우상 함께 쓰는 외부 companion 스킬 1개로 구성된다. Companion 스킬은 [`skills CLI`](https://skills.sh/) 로 설치되며 `skills-lock.json` 으로 버전이 고정된다.
+자체 제작 스킬 7개와, 워크플로우상 함께 쓰는 외부 companion 스킬 1개로 구성된다. Companion 스킬은 [`skills CLI`](https://skills.sh/) 로 설치되며 `skills-lock.json` 으로 버전이 고정된다.
 
-### 자체 스킬
+> **입문자 진입점**: 빈 폴더에서 시작한다면 `mod-bootstrap` 부터. 게임 식별 → 디컴파일 → assembly map → 컨셉 정리 → csproj 까지 한 흐름으로 진행한다.
+
+### 자체 스킬 — 입문자 셋업 (NEW)
+
+#### `mod-bootstrap`
+입문자용 단일 진입점. 5-phase 오케스트레이터.
+
+- Phase 0: 대상 게임 / 설치 경로 / 모드 로더 확인
+- Phase 1: 게임 메인 어셈블리 식별 (Unity Mono / Godot C# / BepInEx)
+- Phase 2: 디컴파일 트리거 (사용자에게 y/tool/skip 확인 — 자동 진행 금지)
+- Phase 3: → `mod-assembly-map` 호출 (디컴파일 결과 카테고리화)
+- Phase 4: → `mod-concept-grill` 호출 (모드 컨셉 1-pager)
+- Phase 5: csproj 스캐폴드 + `mod-hot-reload` 의 copy target 통합
+
+각 phase 의 무거운 작업은 sub-skill 로 위임 — 본 스킬 본문은 얇게 유지.
+
+**호출 시점**: 사용자가 "모드 어떻게 시작" / "처음인데 뭐부터" 를 묻거나 빈 모드 프로젝트 폴더에서 시작할 때.
+
+#### `mod-assembly-map`
+디컴파일된 게임 어셈블리를 **5개 카테고리** (Resources / Game Internals / UI Screens / Data Models / Runtime Systems) 로 분류한 검색 인덱스 `ASSEMBLY_MAP.md` 를 1회 생성.
+
+- 매 conversation 마다 디컴파일 트리 전체를 grep 하지 않도록 토큰 절감
+- 카테고리당 hook entry point 표 (메서드·파일·라인·hook 시 영향)
+- 후속 conversation 에서 "X 를 hook 하고 싶다" → 인덱스 1회 lookup
+
+**호출 시점**: 디컴파일 직후, 또는 게임 패치로 어셈블리가 갱신된 후.
+
+#### `mod-concept-grill`
+[`mattpocock/skills/grill-me`](https://github.com/mattpocock/skills/blob/main/skills/productivity/grill-me/SKILL.md) 패턴을 모드 컨셉 검증에 특화. 6개 차원을 한 질문씩 인터뷰하고 각 질문마다 추천 답안 제시 — 결과는 `MOD_CONCEPT.md` 1-pager.
+
+- Q1 해결하는 문제 (1-sentence) / Q2 대상 사용자
+- Q3 hook entry point (ASSEMBLY_MAP 참조) / Q4 데이터 흐름
+- Q5 차별점 (find-mods 결과 인용) / Q6 MVP scope
+
+**호출 시점**: 사용자가 "이런 모드 어때 / 컨셉 정리해줘" 또는 `mod-bootstrap` Phase 4 에서 자동.
+
+### 자체 스킬 — 검증·작성·배포 (기존)
 
 #### `find-mods`
 새 모드 아이디어를 코딩하기 전에 *이미 존재하는가* 와 *인접 게임에서 검증된 패턴인가* 를 30분 안에 판정하는 리서치 워크플로우.
@@ -74,16 +110,37 @@ Harmony 패치 작성·수정 시 안전성 검토.
 
 ## 권장 워크플로우
 
+### 신규 모드 시작 (빈 폴더에서) — 입문자 권장
+
 ```
-[find-mods] → 아이디어 검증 (포화 vs 빈자리, 인접 게임 cross-pollination)
-        ↓
-[ilspy-decompile] → 게임 어셈블리에서 타깃 메서드 시그니처/내부 동작 확인
-        ↓
+[mod-bootstrap]
+   ├─ Phase 0~1     게임 / 어셈블리 식별
+   ├─ Phase 2  →    [ilspy-decompile]   (사용자 확인 후)
+   ├─ Phase 3  →    [mod-assembly-map]  → ASSEMBLY_MAP.md 생성
+   ├─ Phase 4  →    [mod-concept-grill] → MOD_CONCEPT.md 생성
+   └─ Phase 5       csproj 스캐폴드 + [mod-hot-reload] copy target
+
+(권장 사전: [find-mods] 로 카테고리 포화도 확인 — Phase 4 의 Q5 차별점 입력으로 사용)
+```
+
+### 코드 작성 중
+
+```
 [harmony-patch-review] → Prefix/Postfix/Transpiler 안전성 검토
         ↓
 [mod-hot-reload] → 빌드 → 모드 폴더 복사 → 게임에서 검증
         ↓
 [mod-perf-guard] → 핫패스 회귀 체크리스트 (배포 전)
+```
+
+### 게임 패치 후
+
+```
+[ilspy-decompile] → 변경된 시그니처 재확인
+        ↓
+[mod-assembly-map] → ASSEMBLY_MAP.md regenerate (게임 버전 헤더 갱신)
+        ↓
+[harmony-patch-review] → 시그니처 드리프트 검증
 ```
 
 ---
@@ -120,6 +177,9 @@ npx skills add aaronontheweb/dotnet-skills@ilspy-decompile -g -y
 ```bash
 git clone https://github.com/ing-gom/claude-mod-skills.git
 mkdir -p ~/.claude/skills
+cp -r claude-mod-skills/skills/mod-bootstrap ~/.claude/skills/
+cp -r claude-mod-skills/skills/mod-assembly-map ~/.claude/skills/
+cp -r claude-mod-skills/skills/mod-concept-grill ~/.claude/skills/
 cp -r claude-mod-skills/skills/find-mods ~/.claude/skills/
 cp -r claude-mod-skills/skills/mod-perf-guard ~/.claude/skills/
 cp -r claude-mod-skills/skills/harmony-patch-review ~/.claude/skills/
@@ -132,6 +192,9 @@ cp -r claude-mod-skills/skills/mod-hot-reload ~/.claude/skills/
 git clone https://github.com/ing-gom/claude-mod-skills.git
 SRC="$(pwd)/claude-mod-skills/skills"
 mkdir -p ~/.claude/skills
+ln -s "$SRC/mod-bootstrap"         ~/.claude/skills/mod-bootstrap
+ln -s "$SRC/mod-assembly-map"      ~/.claude/skills/mod-assembly-map
+ln -s "$SRC/mod-concept-grill"     ~/.claude/skills/mod-concept-grill
 ln -s "$SRC/find-mods"             ~/.claude/skills/find-mods
 ln -s "$SRC/mod-perf-guard"        ~/.claude/skills/mod-perf-guard
 ln -s "$SRC/harmony-patch-review"  ~/.claude/skills/harmony-patch-review
@@ -146,6 +209,9 @@ $src = (Resolve-Path .\claude-mod-skills\skills).Path
 $dst = "$env:USERPROFILE\.claude\skills"
 New-Item -ItemType Directory -Force -Path $dst | Out-Null
 
+New-Item -ItemType SymbolicLink -Path "$dst\mod-bootstrap"        -Target "$src\mod-bootstrap"
+New-Item -ItemType SymbolicLink -Path "$dst\mod-assembly-map"     -Target "$src\mod-assembly-map"
+New-Item -ItemType SymbolicLink -Path "$dst\mod-concept-grill"    -Target "$src\mod-concept-grill"
 New-Item -ItemType SymbolicLink -Path "$dst\find-mods"            -Target "$src\find-mods"
 New-Item -ItemType SymbolicLink -Path "$dst\mod-perf-guard"       -Target "$src\mod-perf-guard"
 New-Item -ItemType SymbolicLink -Path "$dst\harmony-patch-review" -Target "$src\harmony-patch-review"
@@ -182,6 +248,9 @@ cp -r /path/to/claude-mod-skills/skills/mod-perf-guard .claude/skills/
 
 | 상황 | 호출 스킬 |
 |---|---|
+| 빈 폴더에서 모드 시작 / "어디서부터 시작" | `mod-bootstrap` |
+| 디컴파일 직후 / 게임 패치로 어셈블리 갱신 후 | `mod-assembly-map` |
+| 컨셉이 머릿속에만 있을 때 / "이런 모드 어때" | `mod-concept-grill` |
 | 새 모드 아이디어를 코딩 전에 검증할 때 | `find-mods` |
 | 게임 DLL의 내부 구현/시그니처를 확인하고 싶을 때 | `ilspy-decompile` |
 | `[HarmonyPatch]` 어트리뷰트가 새로 추가됐을 때 | `harmony-patch-review` |
@@ -191,6 +260,9 @@ cp -r /path/to/claude-mod-skills/skills/mod-perf-guard .claude/skills/
 ### 명시적 호출
 
 대화 중 자연어로:
+- "이 게임 모드 만들고 싶어 / 어디서부터 시작"
+- "디컴파일 결과 정리해줘 / assembly map 만들어줘"
+- "이 컨셉 정리해줘 / 그릴해줘"
 - "이런 모드 어떨까 / 다른 모드 추천해줘"
 - "이 메서드 디컴파일해서 보여줘"
 - "Harmony 패치 점검해줘"
@@ -198,6 +270,9 @@ cp -r /path/to/claude-mod-skills/skills/mod-perf-guard .claude/skills/
 - "perf guard 돌려줘"
 
 또는 슬래시 명령:
+- `/mod-bootstrap`
+- `/mod-assembly-map`
+- `/mod-concept-grill`
 - `/find-mods`
 - `/ilspy-decompile`
 - `/harmony-patch-review`
