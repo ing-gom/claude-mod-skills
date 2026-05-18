@@ -39,6 +39,41 @@ description: 게임 모드 개발 입문자의 단일 진입점. "이 게임 모
 
 ---
 
+## Phase 0a — 사용자 수준 확인 (필수, 30초)
+
+스킬 진입 직후 **가장 먼저** 사용자 수준을 묻는다. 이 답으로 이후 모든 phase 의 진행 속도·세분화·자동화 정도가 달라진다.
+
+```
+Q: 게임 모드 개발 경험이 어느 정도이신가요?
+
+  (N) Novice       — 처음입니다 / C# 은 알지만 모드는 처음 / Harmony 가 뭔지 모름
+  (I) Intermediate — 다른 게임 모드를 만들어봤다 / C# + Harmony 둘 다 익숙 / 이 게임은 처음
+  (E) Expert       — 같은 게임 또는 같은 엔진에서 모드를 출시해봤다 / 셋업은 빠르게 넘기고 싶음
+
+  추천 답안: 1초 망설이면 (N), 디컴파일·csproj·Harmony 셋 다 익숙하면 (E), 그 사이는 (I)
+```
+
+답을 받은 즉시 `MOD_PROJECT.md` 헤더에 `**Skill level**: <N/I/E>` 로 기록한다. 이후 같은 conversation 에서 다시 묻지 않는다.
+
+### 수준별 진행 trail
+
+이후 5-phase 의 흐름이 다음과 같이 분기:
+
+| 항목 | Novice (N) | Intermediate (I) | Expert (E) |
+|---|---|---|---|
+| **Phase 0 사전 확인** | 3개 질문 1개씩 순차로 묻기 | 3개 한 번에, 사용자 확인만 | 자동 추정 후 1줄 통보 (이의 없으면 진행) |
+| **Phase 1 어셈블리 식별** | 검증 명령 결과를 사용자에게 보여주고 후보 선택 받음 + "왜 이게 메인인지" 1줄 설명 | 후보 1~3개 제시, 선택받음 | 가장 큰 dll 자동 선택 + 통보 |
+| **Phase 2 디컴파일** | "디컴파일이 뭔지" 2줄 설명 → 도구 설치 여부 체크 → 진행 확인 | y/tool/skip 분기만 묻기 | 옵션과 출력 경로만 통보 후 진행 |
+| **Phase 3 assembly-map** | 5개 카테고리 정의를 1줄씩 소개 → 카테고리 표 보여주고 hook 후보 함께 결정 | 카테고리 표 + 카테고리당 hook 후보 표시 | `ASSEMBLY_MAP.md` 생성 후 헤더 1줄만 통보 |
+| **Phase 4 컨셉 그릴** | 6개 질문 **반드시 한 번에 1개씩**, 매 질문마다 추천 답안 + "왜 이걸 묻는지" 한 줄 | 6개 질문 1개씩, 추천 답안 포함 | 3개 질문으로 압축 (Problem / Hook entry / MVP scope) |
+| **Phase 5 csproj 스캐폴드** | 빌드 1회 시도 → 실패 시 진단 3단계 (env var / NuGet / dll 경로) 안내 | csproj 생성 후 빌드 명령 안내 | csproj 만 생성, 빌드는 사용자에게 위임 |
+| **확인 frequency** | 매 phase 끝마다 "다음 phase 진행할까요?" | 결정이 모호할 때만 | 명백한 error 일 때만 |
+| **예상 총 시간** | 30 ~ 60 분 | 10 ~ 20 분 | 3 ~ 5 분 |
+
+> **본문 읽는 법**: 아래 각 phase 본문은 Intermediate (I) 를 기준으로 작성. Novice / Expert 분기는 phase 내 작은 **"수준별 차이"** 박스에 명시.
+
+---
+
 ## Phase 0 — 사전 확인 (10초)
 
 스킬 진입 직후 다음 3개를 사용자에게 한 번에 확인. 모두 추정 가능하면 그대로 제시하고 사용자 컨펌만 받음.
@@ -56,6 +91,11 @@ description: 게임 모드 개발 입문자의 단일 진입점. "이 게임 모
 4. 사용자에게 직접 입력 요청
 
 모드 로더를 모를 때: Phase 1 의 어셈블리 탐색으로 추정 (BepInEx 폴더 / `winhttp.dll` / `Cpp2IL` 등 마커).
+
+> **수준별 차이**
+> - **N**: 3개 항목을 **하나씩** 묻는다. 게임명 → (응답) → 설치 경로 → (응답) → 모드 로더. 각 답 받을 때마다 다음으로.
+> - **I**: 3개를 한 번에 제시, 사용자 확인만.
+> - **E**: 자동 탐지 결과를 1줄로 통보. "이의 없으면 계속" — 응답 없으면 진행.
 
 ---
 
@@ -84,6 +124,11 @@ Get-ChildItem -Recurse -Filter "*.dll" "<game-install-path>" |
 후보 dll 이 여러 개면 사용자에게 1줄 요약 (`<이름>: <크기>, <위치>`) 제시하고 선택받음.
 
 산출물: `MOD_PROJECT.md` 의 `## 게임 어셈블리` 섹션 채움.
+
+> **수준별 차이**
+> - **N**: 검증 명령 결과 (큰 dll top 5) 를 보여주고, 각각이 무엇일 가능성이 큰지 1줄씩 설명 후 선택받음. 자동 선택 금지.
+> - **I**: 후보 1~3개 제시 → 선택.
+> - **E**: 가장 큰 game-specific dll 자동 선택 + 통보 (`Assembly-CSharp.dll` / `<game>.dll`).
 
 ---
 
@@ -123,6 +168,11 @@ dotnet tool install -g ilspycmd
 
 자세한 옵션·트러블슈팅은 `ilspy-decompile` companion 스킬로 위임.
 
+> **수준별 차이**
+> - **N**: 진행 전에 "디컴파일이란: dll 의 IL 코드를 C# 소스로 역변환. 게임 코드 자체는 안 바뀜" 2줄 설명. `ilspycmd` 설치 여부 사전 확인 → 미설치면 `dotnet tool install -g ilspycmd` 안내 후 사용자 실행 대기.
+> - **I**: y/tool/skip 분기만.
+> - **E**: 옵션·출력 경로 1줄 통보 후 자동 진행. 단, **사용자가 명시적으로 거부 의사를 표현하면 즉시 중단** — 자동성과 신뢰성의 trade-off 는 항상 후자 우선.
+
 ---
 
 ## Phase 3 — Assembly Map 생성
@@ -141,6 +191,11 @@ dotnet tool install -g ilspycmd
 
 이 인덱스를 통해 이후 AI 는 "Card 클래스 OnPlay 메서드 hook 하고 싶다" → `ASSEMBLY_MAP.md` 에서 Data Models 섹션 1회 검색 → 정확한 파일 경로 확보.
 
+> **수준별 차이**
+> - **N**: 5개 카테고리 각각을 1줄씩 소개한 뒤 `ASSEMBLY_MAP.md` 의 카테고리 표를 보여주고 "당신이 만들 모드는 어떤 카테고리를 주로 건드릴 것 같나요?" 1회 묻기 — 답이 Phase 4 의 Q3 입력으로 직접 연결.
+> - **I**: 카테고리 표 + 카테고리당 hook 후보 표시.
+> - **E**: `ASSEMBLY_MAP.md` 생성 후 헤더 1줄 (`총 N type, 5 카테고리`) 만 통보.
+
 ---
 
 ## Phase 4 — 모드 컨셉 그릴링
@@ -158,6 +213,11 @@ dotnet tool install -g ilspycmd
 산출: `MOD_CONCEPT.md` — 4 ~ 6 단락. 이후 PR 설명 / README 의 ground truth.
 
 `find-mods` 스킬을 먼저 돌리고 들어왔다면 Q5 의 차별점 답변에 그 결과를 인용.
+
+> **수준별 차이**
+> - **N**: 6개 질문 **각각 다른 메시지로 분리**, 추천 답안 + "왜 이걸 묻는지" 1줄 함께. 사용자가 "모르겠다" 라고 답하면 추천 답안을 그대로 채택하고 다음으로.
+> - **I**: `mod-concept-grill` 의 기본 흐름.
+> - **E**: Q1 / Q3 / Q6 (Problem / Hook entry / MVP scope) 3개로 압축. 나머지는 `MOD_CONCEPT.md` 에 `[TODO]` 로 표시.
 
 ---
 
@@ -211,6 +271,11 @@ dotnet tool install -g ilspycmd
 ```
 
 자동 복사 target 의 자세한 패턴은 `mod-hot-reload` 스킬로 위임.
+
+> **수준별 차이**
+> - **N**: csproj 생성 후 **그 자리에서 `dotnet build` 1회 실행**. 실패 시 3단계 진단 (`GAMEINSTALLPATH` 등록 여부 → `dotnet restore` → dll 경로 일치) 을 순서대로 안내. 성공할 때까지 다음 phase 이동 금지.
+> - **I**: csproj 생성 + 빌드 명령 안내.
+> - **E**: csproj 만 생성 후 종료. 빌드 검증은 사용자 책임.
 
 ---
 
@@ -278,6 +343,79 @@ dotnet build --verbosity quiet
 ```
 
 빌드가 첫 시도에 실패하면 보통: (a) `GAMEINSTALLPATH` 환경 변수 미등록 (b) Lib.Harmony NuGet 복원 실패 (c) 게임 dll 경로 mismatch. 이 3개 순서로 진단.
+
+---
+
+## 부록 A — Novice quick reference (단계별 체크리스트)
+
+Novice (N) 트랙 한정 — 초보자가 막힐 가능성이 큰 지점들의 명령·결정·확인 포인트를 한 흐름으로 모은 것. AI 는 이 체크리스트를 **순서대로** 따라가며 사용자가 한 step 을 완료할 때마다 다음으로.
+
+```
+[Phase 0a] 수준 확인
+  ☐ S0.  "경험 수준 N/I/E?" 묻기 → 답을 받은 즉시 MOD_PROJECT.md 헤더 작성
+
+[Phase 0] 사전 확인
+  ☐ S1.  대상 게임명 (정식명) 묻기
+  ☐ S2.  게임 설치 경로 자동 탐지 시도 (Steam → Epic → GOG)
+  ☐ S3.  미발견 시 사용자에게 경로 직접 요청
+  ☐ S4.  모드 로더 묻기 — 모르면 "Phase 1 에서 확인" 표시
+
+[Phase 1] 게임 어셈블리 식별
+  ☐ S5.  `Get-ChildItem -Recurse -Filter "*.dll" "<path>" | ... -First 20` 실행
+  ☐ S6.  결과 top 5 를 사용자에게 표로 제시
+  ☐ S7.  각 dll 이 어떤 종류인지 1줄 추정 (Assembly-CSharp = Unity, 0Harmony = Harmony 자체, ...)
+  ☐ S8.  사용자에게 메인 어셈블리 선택 받기 — 추천 1개 명시
+  ☐ S9.  선택 결과를 MOD_PROJECT.md "게임 어셈블리" 섹션에 기록
+
+[Phase 2] 디컴파일
+  ☐ S10. "디컴파일이란" 2줄 설명
+  ☐ S11. ilspycmd 설치 여부 확인: `dotnet tool list -g | findstr ilspycmd`
+  ☐ S12. 미설치 시 `dotnet tool install -g ilspycmd` 실행 안내 → 사용자 실행 대기
+  ☐ S13. 진행 확인 프롬프트 (y/tool/skip) — y 가 아니면 분기 처리
+  ☐ S14. `dnx ilspycmd "<dll>" -p -o "./decompiled/<name>"` 실행
+  ☐ S15. 종료 후 출력 폴더 크기·파일 수 1줄 보고
+
+[Phase 3] Assembly Map
+  ☐ S16. 5개 카테고리를 1줄씩 소개
+  ☐ S17. mod-assembly-map 스킬 호출 → ASSEMBLY_MAP.md 생성
+  ☐ S18. 카테고리별 type 수만 표로 사용자에게 보고 (전체 본문 X)
+  ☐ S19. "당신이 만들 모드는 어떤 카테고리?" 질문 → 답을 Phase 4 Q3 입력으로 보관
+
+[Phase 4] 컨셉 그릴
+  ☐ S20. Q1 (Problem) — 한 메시지로 묻기 + 추천 답안
+  ☐ S21. Q2 (Target users) — (a/b/c) 객관식 + 추천
+  ☐ S22. Q3 (Hook entry) — S19 답을 기반으로 후보 1~3개 제시
+  ☐ S23. Q4 (Data flow) — (a/b/c) 객관식 + 추천
+  ☐ S24. Q5 (Differentiation) — find-mods 결과 있으면 인용, 없으면 1회 검색 권장
+  ☐ S25. Q6 (MVP scope) — 1개 기능으로 압축
+  ☐ S26. MOD_CONCEPT.md 1-pager 작성
+
+[Phase 5] csproj
+  ☐ S27. 모드 이름 확정 (영문 PascalCase) — 모르면 게임명 + Mod 자동 제안
+  ☐ S28. csproj 템플릿에 ModName / MainAssembly / 게임 경로 치환 후 생성
+  ☐ S29. `[Environment]::SetEnvironmentVariable("GAMEINSTALLPATH", ...)` 실행 안내 → 사용자 실행 대기
+  ☐ S30. **새 PowerShell 창** 열기 안내 (환경변수 적용 위해)
+  ☐ S31. `dotnet build` 실행 → 성공 시 다음, 실패 시 3단계 진단
+
+[Phase 6] 핸드오프
+  ☐ S32. 4개 산출 파일 존재 확인
+  ☐ S33. 다음 단계 4줄 안내 (build sanity → assembly-map lookup → Harmony patch → mod-hot-reload)
+```
+
+총 33 step. 각 step 은 1~2분 — 전체 약 30~60분이 표준 진행 시간.
+
+### 자주 막히는 지점 (Novice 한정)
+
+| 증상 | 원인 | 해결 |
+|---|---|---|
+| `Get-ChildItem` 결과 없음 | 게임 경로 mistyped | S2 / S3 다시. 경로에 `\` vs `/` 도 확인 |
+| `ilspycmd: command not found` | dotnet tool path 등록 안됨 | `$env:PATH += ";$env:USERPROFILE\.dotnet\tools"` 1회 실행 후 새 창 |
+| 디컴파일 결과가 1개 파일에 다 들어감 | `-p` 옵션 누락 | S14 명령 그대로 — `-p` 가 type 별 파일 분할 |
+| `dotnet build` 가 `GAMEINSTALLPATH` 없다고 함 | 새 창에서 환경변수 미반영 | S30 — 새 PowerShell 창 강제 |
+| Lib.Harmony 복원 실패 | NuGet 캐시 / 네트워크 | `dotnet restore --force` 1회 |
+| dll reference 못 찾음 | 게임 경로 mismatch | `Test-Path "$env:GAMEINSTALLPATH\<MainAssembly>.dll"` 로 확인 |
+
+위 표는 **순서대로 의심** — 첫 빌드 실패의 80% 가 상위 3개.
 
 ---
 
